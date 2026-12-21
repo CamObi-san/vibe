@@ -115,8 +115,12 @@ impl Default for Updater {
 }
 
 /// Checking on a schedule only makes sense for an installed release build.
+/// Cam's build: updates come from merging upstream by hand, never from the upstream channel,
+/// which would replace this build with the official one (same bundle id).
+const CAM_BUILD_UPDATES_DISABLED: bool = true;
+
 fn scheduled() -> bool {
-    !cfg!(debug_assertions) && !cfg!(feature = "e2e")
+    !CAM_BUILD_UPDATES_DISABLED && !cfg!(debug_assertions) && !cfg!(feature = "e2e")
 }
 
 fn snapshot(app: &AppHandle, inner: &Inner) -> Snapshot {
@@ -262,6 +266,10 @@ async fn tick(app: &AppHandle) {
 /// Ask the channel for a newer version. A failed request changes nothing: being offline is not
 /// an error worth showing, and a version already found stays found.
 async fn check(app: &AppHandle) {
+    if CAM_BUILD_UPDATES_DISABLED {
+        tracing::debug!("updater: disabled in Cam's build");
+        return;
+    }
     let updater = app.state::<Updater>();
     let _work = updater.work.lock().await;
     let settings = Settings::read(app);
