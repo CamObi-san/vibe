@@ -1,5 +1,7 @@
+import { invoke } from '@tauri-apps/api/core'
 import * as pathApi from '@tauri-apps/api/path'
 import * as fs from '@tauri-apps/plugin-fs'
+import { videoExtensions } from './config'
 import type { Segment, SpeakerNames } from './transcript'
 
 /**
@@ -254,6 +256,15 @@ async function reserveProjectFolder(root: string, name: string, createdAt: Date)
 async function copySourceMedia(projectFolder: string, sourcePath: string): Promise<{ audioFile: string; path: string } | undefined> {
 	const extension = extensionOf(sourcePath)
 	if (!sourcePath || !extension) return undefined
+	// Cam's build: a video keeps only its sound (the player never shows the picture).
+	if (videoExtensions.includes(extension.toLowerCase())) {
+		try {
+			const soundFile = await invoke<string | null>('extract_audio_track', { source: sourcePath, folder: projectFolder })
+			if (soundFile) return { audioFile: soundFile, path: await pathApi.join(projectFolder, soundFile) }
+		} catch (error) {
+			console.warn('failed to take the sound out of a video; copying the whole file:', sourcePath, error)
+		}
+	}
 	const audioFile = `audio.${extension}`
 	const target = await pathApi.join(projectFolder, audioFile)
 	await fs.copyFile(sourcePath, target)

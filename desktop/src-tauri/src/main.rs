@@ -167,6 +167,7 @@ async fn main() -> Result<()> {
             cmd::app::show_log_path,
             cmd::app::show_temp_path,
             cmd::files::get_ffmpeg_path,
+            cmd::media_audio::extract_audio_track,
             cmd::ytdlp::download_audio,
             cmd::ytdlp::download_ytdlp,
             cmd::ytdlp::get_temp_path,
