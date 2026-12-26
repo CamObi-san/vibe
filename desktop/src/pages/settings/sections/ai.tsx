@@ -5,7 +5,8 @@ import { OPENAI_PATH } from '~/components/brand-glyph'
 import { m } from '~/paraglide/messages.js'
 import { ReactComponent as LinkIcon } from '~/icons/link.svg'
 import * as config from '~/lib/config'
-import { defaultModel, type AiPlatform, type AiSettings } from '~/lib/ai'
+import { CLEANUP_SETTING_KEY, defaultModel, type AiPlatform, type AiSettings } from '~/lib/ai'
+import { usePersisted } from '~/lib/config-store'
 import NumberField from '~/components/number-field'
 import { Button } from '~/components/ui/button'
 import { Input } from '~/components/ui/input'
@@ -72,6 +73,8 @@ export function AiSection({ vm, onOpenPrompt }: { vm: SettingsViewModel; onOpenP
 	const setTask = <T extends AiTaskId>(task: T, patch: Partial<AiSettings['tasks'][T]>) =>
 		setAi({ ...ai, tasks: { ...tasks, [task]: { ...tasks[task], ...patch } } })
 	const test = vm.aiTest
+	// Cam's build: the transcript clean-up button's switch, stored apart from the shared `ai` settings.
+	const [cleanupEnabled, setCleanupEnabled] = usePersisted<boolean>(CLEANUP_SETTING_KEY, false)
 
 	return (
 		<div className="space-y-6">
@@ -92,6 +95,11 @@ export function AiSection({ vm, onOpenPrompt }: { vm: SettingsViewModel; onOpenP
 						{m.aiEditPrompt()}
 					</Button>
 					<Switch checked={tasks.dictation.enabled} onCheckedChange={(enabled) => setTask('dictation', { enabled })} />
+				</SettingsRow>
+				<SettingsRow
+					label="Clean up transcripts"
+					description="Adds a Clean up button to transcripts: fixes misheard words, punctuation and filler words. Sends the text, not the audio. Timestamps stay.">
+					<Switch checked={cleanupEnabled} onCheckedChange={setCleanupEnabled} />
 				</SettingsRow>
 			</SettingsGroup>
 

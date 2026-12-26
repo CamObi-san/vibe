@@ -6,9 +6,14 @@ const MAX_OUTPUT_TOKENS = 8_192
 const SAFETY_TOKENS = 1_024
 const BYTES_PER_TOKEN = 4
 
+export interface AskOptions {
+	/** Claude only: how hard the model thinks. Unset uses the model's default. */
+	effort?: 'low' | 'medium' | 'high'
+}
+
 export interface AiClient {
 	/** The whole answer at once. */
-	ask(prompt: string): Promise<string>
+	ask(prompt: string, options?: AskOptions): Promise<string>
 	/** The answer as it arrives; resolves with the whole text. */
 	stream(prompt: string, onToken: (text: string) => void): Promise<string>
 }
@@ -208,18 +213,29 @@ class Claude implements AiClient {
 	private headers() {
 		return { Origin: '', Referer: '', 'X-API-Key': this.connection.claudeApiKey, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' }
 	}
-	private body(prompt: string, stream: boolean) {
+	private body(prompt: string, stream: boolean, options?: AskOptions) {
 		return JSON.stringify({
 			model: this.connection.model,
 			max_tokens: outputTokens(this.connection.contextTokens),
 			stream,
 			messages: [{ role: 'user', content: prompt }],
+			...(options?.effort ? { output_config: { effort: options.effort } } : {}),
 		})
 	}
-	async ask(prompt: string) {
-		const response = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: this.headers(), body: this.body(prompt, false) })
+	async ask(prompt: string, options?: AskOptions) {
+		const response = await fetch('https://api.anthropic.com/v1/messages', {
+			method: 'POST',
+			headers: this.headers(),
+			body: this.body(prompt, false, options),
+		})
 		if (!response.ok) throw await failure('Claude', response)
-		return (await response.json()).content?.[0]?.text ?? ''
+		const reply = await response.json()
+		if (reply.stop_reason === 'refusal') throw new Error('Claude declined this request')
+		// Cam's build: newer models can put a thinking block first, so read every text block, not content[0].
+		return ((reply.content ?? []) as { type?: string; text?: string }[])
+			.filter((block) => typeof block.text === 'string' && block.type !== 'thinking')
+			.map((block) => block.text ?? '')
+			.join('')
 	}
 	async stream(prompt: string, onToken: (text: string) => void) {
 		const response = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: this.headers(), body: this.body(prompt, true) })
